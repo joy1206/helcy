@@ -83,3 +83,12 @@ export interface AnalyzeResponse {
 }
 
 export type AnalyzeRequest = HealthInput;
+
+export type SupplementDosageOption = "1" | "2" | "3" | "custom";
+
+export interface CurrentSupplementEntry {
+  name: string;
+  dosageOption: SupplementDosageOption | undefined;
+  customDosage: string;
+  perPillAmount: string;
+}

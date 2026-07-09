@@ -2,19 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { loadPendingHealthInput } from "@/lib/session-storage";
+import { loadPendingHealthInput, saveCurrentSupplements } from "@/lib/session-storage";
+import type { CurrentSupplementEntry, SupplementDosageOption } from "@/lib/types";
 
-type DosageOption = "1" | "2" | "3" | "custom";
-
-interface SupplementEntry {
-  name: string;
-  dosageOption: DosageOption;
-  customDosage: string;
-  perPillAmount: string;
-}
-
-function createEmptyEntry(): SupplementEntry {
-  return { name: "", dosageOption: "1", customDosage: "", perPillAmount: "" };
+function createEmptyEntry(): CurrentSupplementEntry {
+  return { name: "", dosageOption: undefined, customDosage: "", perPillAmount: "" };
 }
 
 function TrashIcon({ className }: { className?: string }) {
@@ -36,7 +28,7 @@ function TrashIcon({ className }: { className?: string }) {
   );
 }
 
-const DOSAGE_OPTIONS: { value: DosageOption; label: string }[] = [
+const DOSAGE_OPTIONS: { value: SupplementDosageOption; label: string }[] = [
   { value: "1", label: "1알" },
   { value: "2", label: "2알" },
   { value: "3", label: "3알" },
@@ -45,9 +37,10 @@ const DOSAGE_OPTIONS: { value: DosageOption; label: string }[] = [
 
 export default function CurrentSupplementsForm() {
   const router = useRouter();
-  const [entries, setEntries] = useState<SupplementEntry[]>([
+  const [entries, setEntries] = useState<CurrentSupplementEntry[]>([
     createEmptyEntry(),
   ]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loadPendingHealthInput()) {
@@ -55,7 +48,7 @@ export default function CurrentSupplementsForm() {
     }
   }, [router]);
 
-  function updateEntry(index: number, patch: Partial<SupplementEntry>) {
+  function updateEntry(index: number, patch: Partial<CurrentSupplementEntry>) {
     setEntries((prev) =>
       prev.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)),
     );
@@ -71,6 +64,25 @@ export default function CurrentSupplementsForm() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+
+    const validEntries = entries.filter((entry) => entry.name.trim() !== "");
+    if (validEntries.length === 0) {
+      setSubmitError("영양제 이름을 하나 이상 입력해주세요.");
+      return;
+    }
+
+    const missingDosage = validEntries.some(
+      (entry) =>
+        entry.dosageOption === undefined ||
+        (entry.dosageOption === "custom" && entry.customDosage.trim() === ""),
+    );
+    if (missingDosage) {
+      setSubmitError("하루 복용량을 선택하거나 입력해주세요.");
+      return;
+    }
+
+    setSubmitError(null);
+    saveCurrentSupplements(validEntries);
   }
 
   return (
@@ -183,6 +195,12 @@ export default function CurrentSupplementsForm() {
           </div>
         ))}
       </div>
+
+      {submitError && (
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          {submitError}
+        </div>
+      )}
 
       <button
         type="button"
