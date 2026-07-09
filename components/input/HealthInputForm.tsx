@@ -295,6 +295,11 @@ export default function HealthInputForm() {
     setErrors({});
     setSubmitError(null);
 
+    if (takingSupplements === undefined) {
+      setSubmitError("현재 영양제 복용 여부를 선택해주세요.");
+      return;
+    }
+
     if (takingSupplements) {
       savePendingHealthInput(result.data);
       router.push("/current-supplements");
@@ -549,15 +554,17 @@ export default function HealthInputForm() {
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || takingSupplements === undefined}
         className="mt-10 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-500 py-4 text-lg font-bold text-white transition-colors hover:bg-teal-600 disabled:opacity-60"
       >
         {submitting
           ? "분석 중..."
-          : takingSupplements
-            ? "영양제 입력하기"
-            : "영양제 추천받기"}
-        {!submitting && <span aria-hidden="true">›</span>}
+          : takingSupplements === undefined
+            ? "복용 여부를 선택해주세요"
+            : takingSupplements
+              ? "영양제 입력하기"
+              : "영양제 추천받기"}
+        {!submitting && takingSupplements !== undefined && <span aria-hidden="true">›</span>}
       </button>
     </form>
   );

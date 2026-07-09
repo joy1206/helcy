@@ -4,7 +4,7 @@ import SupplementCheckResultView from "@/components/supplements/SupplementCheckR
 export default function SupplementCheckResultPage() {
   return (
     <>
-      <AppHeader backHref="/" />
+      <AppHeader backHref="/current-supplements" />
       <SupplementCheckResultView />
     </>
   );
