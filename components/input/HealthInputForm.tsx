@@ -157,12 +157,57 @@ function ToggleButtonGroup<T extends string>({ options, value, onChange }: Toggl
   );
 }
 
+interface RadioCardOption<T extends string> {
+  value: T;
+  label: string;
+  description: string;
+}
+
+interface RadioCardGroupProps<T extends string> {
+  options: RadioCardOption<T>[];
+  value: T | undefined;
+  onChange: (value: T) => void;
+}
+
+function RadioCardGroup<T extends string>({ options, value, onChange }: RadioCardGroupProps<T>) {
+  return (
+    <div className="flex flex-col gap-3">
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            className={`flex items-center gap-4 rounded-xl border px-5 py-4 text-left transition-colors ${
+              selected ? "border-teal-500 bg-teal-50" : "border-teal-100 bg-white"
+            }`}
+          >
+            <span
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                selected ? "border-teal-500" : "border-gray-300"
+              }`}
+            >
+              {selected && <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />}
+            </span>
+            <span>
+              <span className="block text-lg font-bold text-gray-900">{option.label}</span>
+              <span className="block text-sm text-gray-400">{option.description}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function HealthInputForm() {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(INITIAL_STATE);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [takingSupplements, setTakingSupplements] = useState<boolean | undefined>(undefined);
 
   function setField(key: NumericFieldKey, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -310,6 +355,19 @@ export default function HealthInputForm() {
         />
       </section>
 
+      <section className="mt-10">
+        <SectionHeader title="현재 영양제 복용 여부" />
+        <p className="mb-4 text-gray-900">현재 영양제를 복용 중이신가요?</p>
+        <RadioCardGroup
+          options={[
+            { value: "no", label: "아니요", description: "복용 중인 영양제가 없어요" },
+            { value: "yes", label: "네", description: "복용 중인 영양제가 있어요" },
+          ]}
+          value={takingSupplements === undefined ? undefined : takingSupplements ? "yes" : "no"}
+          onChange={(v) => setTakingSupplements(v === "yes")}
+        />
+      </section>
+
       {submitError && (
         <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
           {submitError}
@@ -321,7 +379,7 @@ export default function HealthInputForm() {
         disabled={submitting}
         className="mt-10 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-500 py-4 text-lg font-bold text-white transition-colors hover:bg-teal-600 disabled:opacity-60"
       >
-        {submitting ? "분석 중..." : "영양제 추천받기"}
+        {submitting ? "분석 중..." : takingSupplements ? "영양제 입력하기" : "영양제 추천받기"}
         {!submitting && <span aria-hidden="true">›</span>}
       </button>
     </form>
