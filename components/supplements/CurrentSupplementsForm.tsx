@@ -2,11 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { loadPendingHealthInput, saveCurrentSupplements } from "@/lib/session-storage";
-import type { CurrentSupplementEntry, SupplementDosageOption } from "@/lib/types";
+import {
+  loadPendingHealthInput,
+  saveCurrentSupplements,
+  saveSupplementCheckResult,
+} from "@/lib/session-storage";
+import type { CurrentSupplementEntry, HealthInput, SupplementCheckResponse, SupplementDosageOption } from "@/lib/types";
 
 function createEmptyEntry(): CurrentSupplementEntry {
   return { name: "", dosageOption: undefined, customDosage: "", perPillAmount: "" };
+}
+
+const DEV_PREFILL_ENTRIES: CurrentSupplementEntry[] = [
+  { name: "알티지 r-TG 오메가3+DE", dosageOption: "1", customDosage: "", perPillAmount: "515mg" },
+  { name: "NUTRILITE 아이언 폴릭 플러스", dosageOption: "1", customDosage: "", perPillAmount: "603mg" },
+  { name: "액티브 상어연골 콘드로이친", dosageOption: "1", customDosage: "", perPillAmount: "1000mg" },
+];
+
+function getInitialEntries(): CurrentSupplementEntry[] {
+  return process.env.NODE_ENV !== "production" ? DEV_PREFILL_ENTRIES : [createEmptyEntry()];
 }
 
 function TrashIcon({ className }: { className?: string }) {
@@ -37,15 +51,18 @@ const DOSAGE_OPTIONS: { value: SupplementDosageOption; label: string }[] = [
 
 export default function CurrentSupplementsForm() {
   const router = useRouter();
-  const [entries, setEntries] = useState<CurrentSupplementEntry[]>([
-    createEmptyEntry(),
-  ]);
+  const [entries, setEntries] = useState<CurrentSupplementEntry[]>(getInitialEntries());
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [healthInput, setHealthInput] = useState<HealthInput | null>(null);
 
   useEffect(() => {
-    if (!loadPendingHealthInput()) {
+    const loaded = loadPendingHealthInput();
+    if (!loaded) {
       router.replace("/");
+      return;
     }
+    setHealthInput(loaded);
   }, [router]);
 
   function updateEntry(index: number, patch: Partial<CurrentSupplementEntry>) {
@@ -62,8 +79,10 @@ export default function CurrentSupplementsForm() {
     setEntries((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+
+    if (!healthInput) return;
 
     const validEntries = entries.filter((entry) => entry.name.trim() !== "");
     if (validEntries.length === 0) {
@@ -83,6 +102,28 @@ export default function CurrentSupplementsForm() {
 
     setSubmitError(null);
     saveCurrentSupplements(validEntries);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/supplement-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ healthInput, currentSupplements: validEntries }),
+      });
+
+      if (!res.ok) {
+        setSubmitError("일시적인 오류가 발생했습니다. 다시 시도해주세요.");
+        setSubmitting(false);
+        return;
+      }
+
+      const result: SupplementCheckResponse = await res.json();
+      saveSupplementCheckResult(result);
+      router.push("/supplement-check-result");
+    } catch {
+      setSubmitError("일시적인 오류가 발생했습니다. 다시 시도해주세요.");
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -212,10 +253,11 @@ export default function CurrentSupplementsForm() {
 
       <button
         type="submit"
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-500 py-4 text-lg font-bold text-white transition-colors hover:bg-teal-600"
+        disabled={submitting}
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-500 py-4 text-lg font-bold text-white transition-colors hover:bg-teal-600 disabled:opacity-60"
       >
-        분석 시작하기
-        <span aria-hidden="true">›</span>
+        {submitting ? "분석 중..." : "분석 시작하기"}
+        {!submitting && <span aria-hidden="true">›</span>}
       </button>
     </form>
   );

@@ -1,8 +1,9 @@
-import type { AnalyzeResponse, CurrentSupplementEntry, HealthInput } from "./types";
+import type { AnalyzeResponse, CurrentSupplementEntry, HealthInput, SupplementCheckResponse } from "./types";
 
 const KEY = "helcy:analyze-result";
 const PENDING_HEALTH_INPUT_KEY = "helcy:pending-health-input";
 const CURRENT_SUPPLEMENTS_KEY = "helcy:current-supplements";
+const SUPPLEMENT_CHECK_RESULT_KEY = "helcy:supplement-check-result";
 
 export function saveAnalyzeResult(result: AnalyzeResponse): void {
   sessionStorage.setItem(KEY, JSON.stringify(result));
@@ -41,6 +42,20 @@ export function loadCurrentSupplements(): CurrentSupplementEntry[] | null {
   if (!raw) return null;
   try {
     return JSON.parse(raw) as CurrentSupplementEntry[];
+  } catch {
+    return null;
+  }
+}
+
+export function saveSupplementCheckResult(result: SupplementCheckResponse): void {
+  sessionStorage.setItem(SUPPLEMENT_CHECK_RESULT_KEY, JSON.stringify(result));
+}
+
+export function loadSupplementCheckResult(): SupplementCheckResponse | null {
+  const raw = sessionStorage.getItem(SUPPLEMENT_CHECK_RESULT_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as SupplementCheckResponse;
   } catch {
     return null;
   }

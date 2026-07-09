@@ -195,6 +195,7 @@ const SUPPLEMENT_REVIEW_STATUSES = [
   "불필요",
   "용량과다",
   "용량부족",
+  "확인불가",
 ] as const satisfies readonly SupplementReviewStatus[];
 
 const supplementCheckOutputSchema = z.object({
@@ -221,17 +222,28 @@ const SUPPLEMENT_CHECK_SYSTEM_PROMPT = `당신은 영양 전문가입니다.
 전달된 건강검진 데이터와 이미 판정이 끝난 이상 항목(참고/경계/주의)을 바탕으로, 사용자가 현재 복용 중인 영양제를 평가해주세요.
 각 항목의 판정(참고/경계/주의)은 이미 완료된 상태이니 다시 판단하거나 바꾸지 마세요.
 
+[말투 규칙]
+- 대상 독자는 50대 여성입니다. 보고서처럼 격식 차리지 말고, 친근하면서도 자신감 있게 설명하세요.
+- "~것으로 보입니다", "~수 있습니다", "~고려해볼 수 있습니다" 같은 애매한 표현을 문장마다 반복하지 마세요. 판단이 섰으면 명확하게 말하세요.
+- 가능하면 구체적인 수치를 근거로 드세요 (예: "실제 함량 120mg은 임상적 권장량 800~1,200mg에 크게 못 미쳐요"). 막연한 설명보다 숫자 비교가 훨씬 설득력 있어요.
+- 전문 용어는 반드시 쉬운 말로 풀어서 설명하세요. 예: "EPA+DHA" → "오메가3의 주요 성분", "임상적 권장량" → "전문가들이 권장하는 양".
+
 [표현 규칙]
 - 정상 범위인 다른 항목을 언급할 때는 "정상"이라는 단어를 반드시 포함하세요.
 - 실제보다 과장된 표현(예: "높다", "낮다", "좋다", "양호하다" 등)은 사용하지 마세요.
 - 자연스러운 문장으로 풀어 쓰세요.
 
+[건강검진으로 확인할 수 없는 영양제 처리]
+- 관절, 피부, 면역, 수면, 소화, 눈 건강처럼 이번 건강검진 항목(혈액검사, 골밀도)에 해당하는 지표가 아예 없는 목적의 영양제는 "불필요"로 판단하지 마세요. "데이터가 없음"과 "필요 없음"은 다릅니다.
+- 이런 경우 status를 "확인불가"로 설정하고, comment는 "이 영양제는 건강검진 수치와 직접적인 연관은 없지만 복용 목적에 따라 도움이 될 수 있어요" 라는 취지로만 담백하게 작성하세요. recommendation은 빈 문자열로 두세요.
+- 복용 중단이나 재검토를 권유하는 표현은 쓰지 마세요. 사용자가 실제 증상 개선을 체감하고 복용 중일 수 있다는 걸 존중하세요.
+
 [현재 복용 중인 영양제 평가 규칙]
 - 각 영양제마다 사용자가 입력한 하루 복용량(frequency)과 1알당 용량(perPillAmount)을 우선 사용하세요.
-- perPillAmount가 없는 경우, 제품명을 기반으로 주요 성분과 일반적인 1알 용량을 추정해서 estimatedDosagePerPill에 작성하세요.
-- 건강검진 수치에 비해 복용량이 적절한지, 과다한지, 부족한지 판단하고 status를 "적합"/"주의"/"불필요"/"용량과다"/"용량부족" 중 하나로 정하세요.
-- comment에는 판단 이유를 자연스럽게 설명하세요.
-- 적합하지 않은 경우 recommendation에 권장 복용량이나 대안을 작성하고, 적합하면 recommendation은 빈 문자열로 두세요.
+- perPillAmount가 없는 경우, 제품명을 기반으로 일반적인 1알 용량을 추정해서 estimatedDosagePerPill에 작성하세요.
+- 건강검진 수치와 직접 관련된 영양제는 복용량이 적절한지, 과다한지, 부족한지 판단하고 status를 "적합"/"주의"/"불필요"/"용량과다"/"용량부족" 중 하나로 정하세요. 건강검진 항목과 관련이 없는 목적의 영양제는 위 규칙대로 "확인불가"로 정하세요.
+- comment는 판단 근거만 2문장 이내로 간결하게 작성하세요. 제안이나 대안은 comment에 쓰지 말고 recommendation에만 쓰세요.
+- 적합하거나 확인불가인 경우를 제외하고, recommendation에 권장 복용량이나 대안을 작성하세요.
 
 [추가 추천 규칙]
 - 현재 먹는 영양제로 커버되지 않는 이상 항목이 있고, 꼭 필요하다고 판단될 때만 추천하세요. 충분하다면 추천하지 않아도 됩니다.
@@ -268,10 +280,10 @@ export async function generateSupplementCheck(
   const response = await client.messages.parse({
     model: "claude-sonnet-5",
     max_tokens: 4096,
-    thinking: { type: "disabled" },
+    thinking: { type: "adaptive" },
     output_config: {
       format: zodOutputFormat(supplementCheckOutputSchema),
-      effort: "low",
+      effort: "medium",
     },
     system: SUPPLEMENT_CHECK_SYSTEM_PROMPT,
     messages: [

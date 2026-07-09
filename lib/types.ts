@@ -93,7 +93,7 @@ export interface CurrentSupplementEntry {
   perPillAmount: string;
 }
 
-export type SupplementReviewStatus = "적합" | "주의" | "불필요" | "용량과다" | "용량부족";
+export type SupplementReviewStatus = "적합" | "주의" | "불필요" | "용량과다" | "용량부족" | "확인불가";
 
 export interface SupplementReviewItem {
   name: string;
