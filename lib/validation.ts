@@ -34,3 +34,20 @@ export const healthInputSchema = z.object({
 });
 
 export type HealthInputFormValues = z.infer<typeof healthInputSchema>;
+
+export const currentSupplementEntrySchema = z
+  .object({
+    name: z.string().trim().min(1),
+    dosageOption: z.enum(["1", "2", "3", "custom"]),
+    customDosage: z.string(),
+    perPillAmount: z.string(),
+  })
+  .refine((entry) => entry.dosageOption !== "custom" || entry.customDosage.trim() !== "", {
+    message: "직접입력을 선택한 경우 복용량을 입력해야 합니다.",
+    path: ["customDosage"],
+  });
+
+export const supplementCheckRequestSchema = z.object({
+  healthInput: healthInputSchema,
+  currentSupplements: z.array(currentSupplementEntrySchema).min(1),
+});

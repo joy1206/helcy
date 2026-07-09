@@ -92,3 +92,27 @@ export interface CurrentSupplementEntry {
   customDosage: string;
   perPillAmount: string;
 }
+
+export type SupplementReviewStatus = "적합" | "주의" | "불필요" | "용량과다" | "용량부족";
+
+export interface SupplementReviewItem {
+  name: string;
+  estimatedDosagePerPill: string;
+  dailyIntake: string;
+  status: SupplementReviewStatus;
+  comment: string;
+  recommendation: string;
+}
+
+export interface SupplementCheckRecommendation {
+  name: string;
+  reason: string;
+  dosage: string;
+  coupangUrl: string;
+}
+
+export interface SupplementCheckResponse {
+  supplementReview: SupplementReviewItem[];
+  additionalRecommendations: SupplementCheckRecommendation[];
+  generatedAt: string;
+}

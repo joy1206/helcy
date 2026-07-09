@@ -1,7 +1,18 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import type { ClassifiedItem, FlaggedItem, Gender, HealthInput, HealthItemKey, SupplementRecommendation } from "./types";
+import type {
+  ClassifiedItem,
+  CurrentSupplementEntry,
+  FlaggedItem,
+  Gender,
+  HealthInput,
+  HealthItemKey,
+  SupplementCheckRecommendation,
+  SupplementRecommendation,
+  SupplementReviewItem,
+  SupplementReviewStatus,
+} from "./types";
 
 function buildCoupangSearchUrl(supplementName: string): string {
   return `https://www.coupang.com/np/search?q=${encodeURIComponent(supplementName)}`;
@@ -176,4 +187,117 @@ export async function generateAnalysis(
   }));
 
   return { flaggedItems, supplements, summary: parsed.summary };
+}
+
+const SUPPLEMENT_REVIEW_STATUSES = [
+  "적합",
+  "주의",
+  "불필요",
+  "용량과다",
+  "용량부족",
+] as const satisfies readonly SupplementReviewStatus[];
+
+const supplementCheckOutputSchema = z.object({
+  supplementReview: z.array(
+    z.object({
+      name: z.string(),
+      estimatedDosagePerPill: z.string(),
+      dailyIntake: z.string(),
+      status: z.enum(SUPPLEMENT_REVIEW_STATUSES),
+      comment: z.string(),
+      recommendation: z.string(),
+    }),
+  ),
+  additionalRecommendations: z.array(
+    z.object({
+      name: z.string(),
+      reason: z.string(),
+      dosage: z.string(),
+    }),
+  ),
+});
+
+const SUPPLEMENT_CHECK_SYSTEM_PROMPT = `당신은 영양 전문가입니다.
+전달된 건강검진 데이터와 이미 판정이 끝난 이상 항목(참고/경계/주의)을 바탕으로, 사용자가 현재 복용 중인 영양제를 평가해주세요.
+각 항목의 판정(참고/경계/주의)은 이미 완료된 상태이니 다시 판단하거나 바꾸지 마세요.
+
+[표현 규칙]
+- 정상 범위인 다른 항목을 언급할 때는 "정상"이라는 단어를 반드시 포함하세요.
+- 실제보다 과장된 표현(예: "높다", "낮다", "좋다", "양호하다" 등)은 사용하지 마세요.
+- 자연스러운 문장으로 풀어 쓰세요.
+
+[현재 복용 중인 영양제 평가 규칙]
+- 각 영양제마다 사용자가 입력한 하루 복용량(frequency)과 1알당 용량(perPillAmount)을 우선 사용하세요.
+- perPillAmount가 없는 경우, 제품명을 기반으로 주요 성분과 일반적인 1알 용량을 추정해서 estimatedDosagePerPill에 작성하세요.
+- 건강검진 수치에 비해 복용량이 적절한지, 과다한지, 부족한지 판단하고 status를 "적합"/"주의"/"불필요"/"용량과다"/"용량부족" 중 하나로 정하세요.
+- comment에는 판단 이유를 자연스럽게 설명하세요.
+- 적합하지 않은 경우 recommendation에 권장 복용량이나 대안을 작성하고, 적합하면 recommendation은 빈 문자열로 두세요.
+
+[추가 추천 규칙]
+- 현재 먹는 영양제로 커버되지 않는 이상 항목이 있고, 꼭 필요하다고 판단될 때만 추천하세요. 충분하다면 추천하지 않아도 됩니다.
+- 최대 2개까지만 추천하세요.
+- reason은 어떤 수치가 왜 부족한지 자연스러운 한 문장으로 작성하세요.
+- dosage는 "하루 N알 (Nmg 또는 NIU)" 형식으로 작성하세요.
+- 잘 알려진 영양제 위주로 추천하세요.
+
+이 모든 내용은 의학적 진단이나 처방이 아닌 일반적인 정보 제공임을 항상 전제하세요.`;
+
+function describeDailyIntake(entry: CurrentSupplementEntry): string {
+  if (entry.dosageOption === "custom") return entry.customDosage;
+  if (entry.dosageOption) return `하루 ${entry.dosageOption}알`;
+  return "";
+}
+
+export interface SupplementCheckGeneration {
+  supplementReview: SupplementReviewItem[];
+  additionalRecommendations: SupplementCheckRecommendation[];
+}
+
+export async function generateSupplementCheck(
+  healthInput: HealthInput,
+  classifiedItems: ClassifiedItem[],
+  currentSupplements: CurrentSupplementEntry[],
+  context: { age: number; gender: Gender },
+): Promise<SupplementCheckGeneration> {
+  const supplementsForPrompt = currentSupplements.map((entry) => ({
+    name: entry.name,
+    frequency: describeDailyIntake(entry),
+    perPillAmount: entry.perPillAmount.trim() === "" ? null : entry.perPillAmount,
+  }));
+
+  const response = await client.messages.parse({
+    model: "claude-sonnet-5",
+    max_tokens: 4096,
+    thinking: { type: "disabled" },
+    output_config: {
+      format: zodOutputFormat(supplementCheckOutputSchema),
+      effort: "low",
+    },
+    system: SUPPLEMENT_CHECK_SYSTEM_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content:
+          `사용자 나이: ${context.age}세, 성별: ${context.gender === "male" ? "남성" : "여성"}\n\n` +
+          `[건강검진 전체 데이터]\n${JSON.stringify(healthInput)}\n\n` +
+          `[이미 분류된 이상 항목]\n${JSON.stringify(classifiedItems, null, 2)}\n\n` +
+          `[현재 복용 중인 영양제]\n${JSON.stringify(supplementsForPrompt, null, 2)}`,
+      },
+    ],
+  });
+
+  const parsed = response.parsed_output;
+  if (!parsed) {
+    throw new Error("Claude가 구조화된 응답을 반환하지 않았습니다.");
+  }
+
+  return {
+    supplementReview: parsed.supplementReview,
+    additionalRecommendations: parsed.additionalRecommendations.map((r) => ({
+      name: r.name,
+      reason: r.reason,
+      dosage: r.dosage,
+      coupangUrl: buildCoupangSearchUrl(r.name),
+    })),
+  };
 }
