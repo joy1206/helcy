@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AppHeader from "@/components/layout/AppHeader";
+import UsageStepsSection from "@/components/landing/UsageStepsSection";
 
 export default function Home() {
   return (
@@ -28,6 +29,7 @@ export default function Home() {
           </Link>
         </div>
       </section>
+      <UsageStepsSection />
     </>
   );
 }
