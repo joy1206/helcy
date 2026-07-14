@@ -201,7 +201,7 @@ export default function SupplementCheckResultView() {
   useEffect(() => {
     const loaded = loadSupplementCheckResult();
     if (!loaded) {
-      router.replace("/");
+      router.replace("/health-input");
       return;
     }
     setResult(loaded);

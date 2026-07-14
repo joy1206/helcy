@@ -59,7 +59,7 @@ export default function CurrentSupplementsForm() {
   useEffect(() => {
     const loaded = loadPendingHealthInput();
     if (!loaded) {
-      router.replace("/");
+      router.replace("/health-input");
       return;
     }
     setHealthInput(loaded);

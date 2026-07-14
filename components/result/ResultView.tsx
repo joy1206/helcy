@@ -252,7 +252,7 @@ export default function ResultView() {
 
     const loaded = loadAnalyzeResult();
     if (!loaded) {
-      router.replace("/");
+      router.replace("/health-input");
       return;
     }
 
