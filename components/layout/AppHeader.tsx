@@ -18,7 +18,7 @@ export default function AppHeader({ backHref, backLabel = "다시 입력" }: App
             <span className="font-medium">{backLabel}</span>
           </Link>
         )}
-        <span className="flex items-center gap-3">
+        <Link href="/" className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-500">
             <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 text-white" aria-hidden="true">
               <path
@@ -32,7 +32,7 @@ export default function AppHeader({ backHref, backLabel = "다시 입력" }: App
             <span className="font-bold text-teal-600">헬씨</span>{" "}
             <span className="font-normal text-gray-400">Helcy</span>
           </p>
-        </span>
+        </Link>
       </div>
     </header>
   );
