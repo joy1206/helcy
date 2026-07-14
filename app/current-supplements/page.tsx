@@ -4,7 +4,7 @@ import CurrentSupplementsForm from "@/components/supplements/CurrentSupplementsF
 export default function CurrentSupplementsPage() {
   return (
     <>
-      <AppHeader backHref="/health-input" />
+      <AppHeader />
       <CurrentSupplementsForm />
     </>
   );
