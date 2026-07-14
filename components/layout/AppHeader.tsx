@@ -8,11 +8,11 @@ interface AppHeaderProps {
 export default function AppHeader({ backHref, backLabel = "다시 입력" }: AppHeaderProps) {
   return (
     <header className="border-b border-gray-200 bg-white">
-      <div className="relative mx-auto flex max-w-3xl items-center justify-center px-6 py-4">
+      <div className="mx-auto flex max-w-3xl items-center gap-4 px-6 py-4">
         {backHref && (
           <Link
             href={backHref}
-            className="absolute left-6 flex items-center gap-1 text-gray-600 hover:text-gray-900"
+            className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
           >
             <span aria-hidden="true">←</span>
             <span className="font-medium">{backLabel}</span>
