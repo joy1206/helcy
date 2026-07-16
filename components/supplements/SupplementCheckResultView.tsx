@@ -119,8 +119,8 @@ const STATUS_STYLES: Record<SupplementReviewStatus, StatusStyle> = {
     cardClass: "border-slate-200 bg-slate-50",
     badgeClass: "bg-slate-100 text-slate-600",
   },
-  확인불가: {
-    label: "확인불가",
+  참고: {
+    label: "참고",
     Icon: InfoCircleIcon,
     dotClass: "bg-sky-500",
     iconClass: "text-sky-600",
@@ -129,7 +129,7 @@ const STATUS_STYLES: Record<SupplementReviewStatus, StatusStyle> = {
   },
 };
 
-const STATUS_ORDER: SupplementReviewStatus[] = ["적합", "주의", "용량과다", "용량부족", "불필요", "확인불가"];
+const STATUS_ORDER: SupplementReviewStatus[] = ["적합", "주의", "용량과다", "용량부족", "불필요", "참고"];
 
 function SupplementReviewCard({ item }: { item: SupplementReviewItem }) {
   const style = STATUS_STYLES[item.status];

@@ -1,23 +1,9 @@
 import Link from "next/link";
 
-interface AppHeaderProps {
-  backHref?: string;
-  backLabel?: string;
-}
-
-export default function AppHeader({ backHref, backLabel = "다시 입력" }: AppHeaderProps) {
+export default function AppHeader() {
   return (
     <header className="border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-3xl items-center gap-4 px-6 py-4">
-        {backHref && (
-          <Link
-            href={backHref}
-            className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
-          >
-            <span aria-hidden="true">←</span>
-            <span className="font-medium">{backLabel}</span>
-          </Link>
-        )}
         <Link href="/" className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-500">
             <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 text-white" aria-hidden="true">
